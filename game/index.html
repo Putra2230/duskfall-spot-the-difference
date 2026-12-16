@@ -17,12 +17,16 @@
   <div id="modes" class="cards"></div>
   <div id="diffs" class="pills"></div>
   <button id="start-btn" class="big">Begin at Harbor Dawn →</button>
-  <h2>The trail — 18 places, day into dusk</h2>
+  <p id="stats-line"></p>
+  <h2>The trail — 24 places, day into dusk (clear one to unlock the next)</h2>
   <div id="trail" class="trail"></div>
   <p class="how">Left: the place by day. Right: the same place at dusk.
-  Click a change on either panel — something vanished, changed colour, grew,
-  shrank, moved, or renumbered. Wrong clicks cost 5 seconds (never in Zen).
-  Keys: <b>H</b> hint · <b>M</b> mute · <b>Esc</b> menu · <b>Enter</b> start.</p>
+  Click a change on either panel — vanished, recoloured, grown, shrunk, moved,
+  renumbered, tilted, patterned, shadow-stretched, flipped, or doubled.
+  Beware <b>false dusk</b>: lamps kindle and windows warm every evening — clicking
+  those traps costs 8 seconds. Wrong clicks cost 5 (never in Zen). Hints name the
+  change and quadrant, and each next hint costs more. Keys: <b>H</b> hint ·
+  <b>Z</b> 2.2× lens · <b>M</b> mute · <b>Esc</b> menu · <b>Enter</b> start.</p>
 </main>
 
 <main id="play" hidden>
@@ -34,10 +38,12 @@
     <span id="streak"></span>
     <span id="mode-name"></span>
     <button id="hint-btn">Hint (H)</button>
+    <button id="lens-btn">Lens (Z)</button>
     <button id="mute-btn">Sound on (M)</button>
     <button id="menu-btn">Menu</button>
   </div>
   <div id="progress-wrap"><div id="progress"></div></div>
+  <div id="combo-wrap"><div id="combo-fill"></div></div>
   <div id="panels">
     <figure>
       <canvas id="day" width="620" height="460"></canvas>
@@ -62,7 +68,7 @@
   <button id="again-btn" class="big">Back to the trailhead</button>
 </main>
 
-<footer>DUSKFALL · 18 living scenes · 144 changes · 4 modes · painted live on canvas, no image assets</footer>
+<footer>DUSKFALL · 24 living scenes · 288 changes · 72 false-dusk traps · 6 modes · painted live on canvas, no image assets</footer>
 <script type="module" src="src/ui.js"></script>
 </body>
 </html>

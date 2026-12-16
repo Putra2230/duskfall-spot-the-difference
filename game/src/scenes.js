@@ -1,8 +1,9 @@
-// DUSKFALL scene catalogue: 18 living places, each painted twice —
+// DUSKFALL scene catalogue: 24 living places, each painted twice —
 // once in daylight (left) and once at dusk (right). Every scene carries
-// 8 authored "changes" the day made between the two visits: 144 in all.
-// Layouts are seeded, so a scene is identical on every load and the only
-// differences between panels are the changes the player must spot.
+// 16 elements, 12 authored "changes" the day made between the two visits
+// (288 in all, 11 kinds) plus 3 "false dusk" decoys: things that always
+// change at dusk (a lamp kindling, a window warming) and are NOT targets.
+// Layouts are seeded, so a scene is identical on every load.
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -71,45 +72,86 @@ export const THEMES = [
   { id: 'bakery', name: 'Bakery Lane', story: 'Warm windows and a queue of cats.',
     day: ['#fdeeda', '#fff8ec', '#e5bd94', '#c29468'], dusk: ['#4a2f52', '#f29a6d', '#6b4a52', '#4e3644'],
     kinds: ['house', 'house', 'stall', 'sign', 'lamp', 'cat', 'cat', 'crate', 'flower', 'bird'] },
+  { id: 'windmill', name: 'Windmill Fields', story: 'Sails turn; tulips argue about colour.',
+    day: ['#d8f0f7', '#fffbe8', '#a9d18a', '#74a854'], dusk: ['#40335f', '#f09a7a', '#5e5a52', '#423e42'],
+    kinds: ['windmill', 'house', 'flower', 'flower', 'flower', 'bike', 'cat', 'bird', 'cloud', 'sign'] },
+  { id: 'bridge', name: 'River Bridge', story: 'Ducks commute under the arches.',
+    day: ['#cdeaf5', '#f2fbff', '#7fb8cc', '#55879e'], dusk: ['#33305e', '#e58aa5', '#454e78', '#30365c'],
+    kinds: ['bridge', 'boat', 'duck', 'duck', 'lamp', 'lamp', 'bike', 'gull', 'cat', 'buoy'] },
+  { id: 'greenhouse', name: 'Glass Greenhouse', story: 'Orchids, mist, and one smug fox.',
+    day: ['#dcf5e3', '#f6fff4', '#9ccb92', '#6fa364'], dusk: ['#2c3a52', '#8ab8a5', '#3d5248', '#2c3f38'],
+    kinds: ['dome', 'flower', 'flower', 'mushroom', 'fox', 'beehive', 'cat', 'bird', 'crate', 'lamp'] },
+  { id: 'fountain', name: 'Fountain Square', story: 'Pigeons bathe; kites negotiate.',
+    day: ['#d5ecf7', '#fff8ec', '#c9b8a3', '#a08a6d'], dusk: ['#3a2f5e', '#e08e6d', '#5e4a52', '#44354a'],
+    kinds: ['fountain', 'bench', 'bench', 'kite', 'bird', 'bird', 'lamp', 'cat', 'flower', 'sign'] },
+  { id: 'harvest', name: 'Harvest Field', story: 'The scarecrow supervises the hens.',
+    day: ['#fdeec9', '#fffbe8', '#e8c96a', '#c49a3d'], dusk: ['#4d3055', '#f28c6d', '#8a6a4a', '#5e4638'],
+    kinds: ['scarecrow', 'barn', 'hen', 'hen', 'beehive', 'tree', 'crate', 'cat', 'cloud', 'sign'] },
+  { id: 'owlwood', name: 'Owlwood Hollow', story: 'Day shift sleeps; night shift clocks in.',
+    day: ['#d2ecd8', '#f2fbf0', '#7fae7a', '#527a4e'], dusk: ['#1f2a48', '#6a5a9e', '#2e4038', '#1f3028'],
+    kinds: ['owl', 'pine', 'pine', 'pine', 'fox', 'mushroom', 'mushroom', 'fire', 'cat', 'star'] },
 ];
+
+// Ambience per theme: weather particles + whether the ground band is water
+// (elements reflect in it). Everything else gets drifting petals/pollen.
+export const AMBIENCE = {
+  harbor: ['rain', 1], lighthouse: ['rain', 1], pier: ['rain', 1], bridge: ['rain', 1],
+  lake: ['mist', 1], canal: ['mist', 1], beach: ['petals', 1], oasis: ['petals', 1],
+  cabin: ['snow', 0], camp: ['fireflies', 0], owlwood: ['fireflies', 0],
+  observatory: ['fireflies', 0], fair: ['fireflies', 0], greenhouse: ['mist', 0],
+  fountain: ['petals', 1], park: ['petals', 0], rooftop: ['petals', 0],
+};
 
 const ACCENTS = ['#e4572e', '#2e86ab', '#f2b134', '#7fb069', '#bc4b8c', '#4a6fa5', '#d64550', '#2a9d8f'];
 
 // Build one scene: placed elements plus its 8 change slots. A change names
-// the element it alters and how (gone / recolor / grow / shrink / shift /
-// renumber), so the dusk panel is the day panel with exactly those edits.
+// the element it alters and how, so the dusk panel is the day panel with
+// exactly those edits — plus decoys that always happen at dusk.
+export const CHANGE_KINDS = ['gone', 'recolor', 'grow', 'shift', 'rotate', 'pattern',
+  'shadow', 'recolor', 'shrink', 'renumber', 'flip', 'twin'];
+const EXTRA_KINDS = ['flower', 'bird', 'cat', 'lamp', 'crate', 'rock', 'mushroom', 'sign', 'cloud', 'star'];
+const SKY_KINDS = new Set(['cloud', 'gull', 'bird', 'star', 'kite', 'balloon']);
+const TALL_KINDS = new Set(['mountain', 'lighthouse', 'wheel', 'dome', 'windmill', 'bridge', 'fountain']);
+
 export function buildScene(themeIndex) {
   const theme = THEMES[themeIndex % THEMES.length];
   const rnd = mulberry32(1000 + themeIndex * 7919);
-  const elements = theme.kinds.map((kind, i) => {
-    const slot = i / theme.kinds.length;
+  const extra = [...EXTRA_KINDS].sort(() => rnd() - 0.5).slice(0, 6);
+  const kinds = [...theme.kinds, ...extra];
+  const elements = kinds.map((kind, i) => {
+    const slot = i / kinds.length;
     return {
       id: i, kind,
-      x: 0.07 + slot * 0.86 + (rnd() - 0.5) * 0.05,
-      y: kind === 'cloud' || kind === 'gull' || kind === 'bird' || kind === 'star'
-        ? 0.10 + rnd() * 0.22
-        : kind === 'mountain' || kind === 'lighthouse' || kind === 'wheel' || kind === 'dome'
-          ? 0.52
-          : 0.60 + rnd() * 0.26,
-      s: 0.8 + rnd() * 0.55,
+      x: 0.05 + slot * 0.90 + (rnd() - 0.5) * 0.04,
+      y: SKY_KINDS.has(kind) ? 0.09 + rnd() * 0.24
+        : TALL_KINDS.has(kind) ? 0.52
+          : 0.58 + rnd() * 0.30,
+      s: 0.72 + rnd() * 0.5,
       c: ACCENTS[Math.floor(rnd() * ACCENTS.length)],
       flip: rnd() < 0.5 ? -1 : 1,
       n: 1 + Math.floor(rnd() * 9),
       phase: rnd() * Math.PI * 2,
+      rot: 0, pattern: 0, shadow: 1, twin: 0,
     };
   });
   const order = elements.map((e) => e.id).sort(() => rnd() - 0.5);
-  const changeKinds = ['gone', 'recolor', 'grow', 'shift', 'gone', 'recolor', 'shrink', 'renumber'];
-  const changes = order.slice(0, 8).map((elementId, i) => ({
-    id: i, elementId, kind: changeKinds[i],
+  const changes = order.slice(0, 12).map((elementId, i) => ({
+    id: i, elementId, kind: CHANGE_KINDS[i],
     alt: ACCENTS[Math.floor(rnd() * ACCENTS.length)],
     dx: (rnd() < 0.5 ? -1 : 1) * (0.05 + rnd() * 0.04),
   }));
-  return { theme, elements, changes };
+  // False-dusk decoys: the 3 untouched elements nearest the lamps/windows
+  // "change" at dusk for free — clicking one is a trap, never a find.
+  const decoys = order.slice(12, 15).map((elementId, i) => ({
+    id: i, elementId, kind: ['kindle', 'warm', 'wake'][i],
+  }));
+  const [weather, water] = AMBIENCE[theme.id] || ['petals', 0];
+  return { theme, elements, changes, decoys, weather, water: !!water };
 }
 
 export const SCENE_COUNT = THEMES.length;
-export const TOTAL_CHANGES = THEMES.length * 8;
+export const TOTAL_CHANGES = THEMES.length * 12;
+export const TOTAL_DECOYS = THEMES.length * 3;
 
 // The dusk version of an element after its change (or null when it is gone).
 export function duskElement(scene, element, activeChanges) {
@@ -122,7 +164,25 @@ export function duskElement(scene, element, activeChanges) {
   if (change.kind === 'shrink') copy.s = element.s * 0.55;
   if (change.kind === 'shift') copy.x = Math.min(0.95, Math.max(0.05, element.x + change.dx));
   if (change.kind === 'renumber') copy.n = element.n % 9 + 1;
+  if (change.kind === 'rotate') copy.rot = 0.55;
+  if (change.kind === 'pattern') copy.pattern = 1;
+  if (change.kind === 'shadow') copy.shadow = 2.6;
+  if (change.kind === 'flip') copy.flip = -element.flip;
+  if (change.kind === 'twin') copy.twin = 1;
   return copy;
+}
+
+// A decoy's dusk form: kindled (glow ring), warmed (amber wash) or woken
+// (eyes/star). Visible, tempting, and worth nothing.
+export function decoyElement(scene, element, decoys) {
+  const decoy = decoys.find((d) => d.elementId === element.id);
+  if (!decoy) return element;
+  return { ...element, decoy: decoy.kind };
+}
+
+export function decoySpot(scene, decoy) {
+  const el = scene.elements[decoy.elementId];
+  return { x: el.x, y: el.y, r: 0.07 * el.s + 0.018 };
 }
 
 // Where a change is clicked: the element's spot in either panel.

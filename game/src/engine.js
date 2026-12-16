@@ -1,22 +1,27 @@
 // DUSKFALL engine: round state, four modes, scoring, hints, drift.
 // Pure logic with no DOM, so the test suite can drive it headlessly.
 
-import { buildScene, changeSpot, SCENE_COUNT } from './scenes.js';
+import { buildScene, changeSpot, decoySpot, SCENE_COUNT } from './scenes.js';
 
 export const MODES = {
-  trail: { id: 'trail', name: 'Story Trail', blurb: 'All 18 places, day into dusk, star ratings.' },
+  trail: { id: 'trail', name: 'Story Trail', blurb: '24 places unlock in order. Stars per scene, saved.' },
   trial: { id: 'trial', name: 'Time Trial', blurb: '90 seconds. Clear scene after scene.' },
   drift: { id: 'drift', name: 'Dusk Drift', blurb: 'Every 20s an unfound change moves house.' },
+  chain: { id: 'chain', name: 'Chain Dusk', blurb: 'Find the next in 8s or the combo chain breaks.' },
+  eclipse: { id: 'eclipse', name: 'Eclipse', blurb: 'Dusk deepens every second. Your lens is the light.' },
   zen: { id: 'zen', name: 'Zen Dusk', blurb: 'No clock, no penalties. Just looking.' },
 };
 export const DIFFICULTIES = {
-  gentle: { id: 'gentle', name: 'Gentle', changes: 5, hints: 5 },
-  classic: { id: 'classic', name: 'Classic', changes: 6, hints: 3 },
-  sharp: { id: 'sharp', name: 'Sharp Eyes', changes: 8, hints: 2 },
+  gentle: { id: 'gentle', name: 'Gentle', changes: 6, hints: 5 },
+  classic: { id: 'classic', name: 'Classic', changes: 8, hints: 3 },
+  sharp: { id: 'sharp', name: 'Sharp Eyes', changes: 10, hints: 2 },
+  eclipse: { id: 'eclipse', name: 'Total Eclipse', changes: 12, hints: 1 },
 };
 export const WRONG_PENALTY_SECONDS = 5;
+export const DECOY_PENALTY_SECONDS = 8;
 export const TRIAL_SECONDS = 90;
 export const DRIFT_EVERY_SECONDS = 20;
+export const CHAIN_WINDOW_SECONDS = 8;
 
 export function createGame(modeId = 'trail', difficultyId = 'classic', seed = 1) {
   return {
@@ -24,8 +29,17 @@ export function createGame(modeId = 'trail', difficultyId = 'classic', seed = 1)
     difficulty: DIFFICULTIES[difficultyId] || DIFFICULTIES.classic,
     seed, sceneIndex: 0, score: 0, streak: 0, bestStreak: 0,
     scenesCleared: 0, stars: {}, finished: false,
+    stats: { clicks: 0, finds: 0, decoysHit: 0, hintsUsed: 0 },
     round: null,
   };
+}
+
+// Trail progression: scene i unlocks when scene i-1 has at least one star.
+export function isUnlocked(stars, sceneIndex) {
+  return sceneIndex === 0 || (stars[sceneIndex - 1] || 0) > 0;
+}
+export function accuracy(game) {
+  return game.stats.clicks ? game.stats.finds / game.stats.clicks : 1;
 }
 
 export function startRound(game, sceneIndex = game.sceneIndex) {
@@ -33,8 +47,9 @@ export function startRound(game, sceneIndex = game.sceneIndex) {
   const active = scene.changes.slice(0, game.difficulty.changes);
   game.round = {
     scene, sceneIndex, active,
-    found: new Set(), hintsLeft: game.difficulty.hints,
+    found: new Set(), hintsLeft: game.difficulty.hints, hintsUsed: 0,
     wrong: 0, elapsed: 0, driftTimer: 0, hintSpot: null,
+    chain: 0, chainLeft: 0, darkness: 0,
     timeLeft: game.mode.id === 'trial' ? TRIAL_SECONDS : null,
     over: false, won: false,
   };
@@ -47,26 +62,53 @@ export function remaining(game) {
 
 // A click at panel-relative (x, y). Either panel counts; the spot is the
 // same in both because dusk is day with edits, not a reflection.
+const hit = (x, y, spot) => {
+  const dx = x - spot.x, dy = (y - spot.y) * 1.25;
+  return dx * dx + dy * dy <= spot.r * spot.r;
+};
+
 export function clickAt(game, x, y) {
   const round = game.round;
   if (!round || round.over) return { type: 'ignored' };
+  game.stats.clicks += 1;
   for (const change of round.active) {
     if (round.found.has(change.id)) continue;
     const spot = changeSpot(round.scene, change);
-    const dx = x - spot.x, dy = (y - spot.y) * 1.25;
-    if (dx * dx + dy * dy <= spot.r * spot.r) {
+    if (hit(x, y, spot)) {
       round.found.add(change.id);
       round.hintSpot = null;
+      game.stats.finds += 1;
       game.streak += 1;
       game.bestStreak = Math.max(game.bestStreak, game.streak);
-      const gained = 100 + game.streak * 15;
+      // Chain Dusk: finds inside the window stack a multiplier.
+      let mult = 1;
+      if (game.mode.id === 'chain') {
+        round.chain = round.chainLeft > 0 ? round.chain + 1 : 1;
+        round.chainLeft = CHAIN_WINDOW_SECONDS;
+        mult = Math.min(5, round.chain);
+      }
+      const gained = (100 + game.streak * 15) * mult;
       game.score += gained;
-      if (remaining(game) === 0) return finishRound(game, true, gained);
-      return { type: 'found', change, spot, gained, left: remaining(game) };
+      if (remaining(game) === 0) return { ...finishRound(game, true, gained), spot, mult };
+      return { type: 'found', change, spot, gained, mult, left: remaining(game) };
+    }
+  }
+  // False-dusk decoy: it really did change — but dusk does that for free.
+  for (const decoy of round.scene.decoys) {
+    if (hit(x, y, decoySpot(round.scene, decoy))) {
+      round.wrong += 1;
+      game.stats.decoysHit += 1;
+      game.streak = 0; round.chain = 0; round.chainLeft = 0;
+      const penalty = game.mode.id === 'zen' ? 0 : DECOY_PENALTY_SECONDS;
+      if (penalty) {
+        if (round.timeLeft !== null) round.timeLeft = Math.max(0, round.timeLeft - penalty);
+        round.elapsed += penalty;
+      }
+      return { type: 'decoy', decoy, penalty };
     }
   }
   round.wrong += 1;
-  game.streak = 0;
+  game.streak = 0; round.chain = 0; round.chainLeft = 0;
   if (game.mode.id !== 'zen') {
     if (round.timeLeft !== null) round.timeLeft = Math.max(0, round.timeLeft - WRONG_PENALTY_SECONDS);
     round.elapsed += WRONG_PENALTY_SECONDS;
@@ -80,16 +122,26 @@ export function useHint(game) {
   const unfound = round.active.filter((c) => !round.found.has(c.id));
   if (!unfound.length) return null;
   round.hintsLeft -= 1;
-  game.score = Math.max(0, game.score - 40);
+  round.hintsUsed += 1;
+  game.stats.hintsUsed += 1;
+  const cost = 40 * round.hintsUsed; // each next hint costs more
+  game.score = Math.max(0, game.score - cost);
   round.hintSpot = changeSpot(round.scene, unfound[0]);
   // A hint that only rings a spot is half a hint: name what the day did
-  // there, so the player learns the change vocabulary as they play.
+  // there and which quadrant, so the player learns the vocabulary.
   const verbs = {
     gone: 'something vanished', recolor: 'something changed colour',
     grow: 'something grew', shrink: 'something shrank',
     shift: 'something moved house', renumber: 'a number changed',
+    rotate: 'something tilted', pattern: 'something gained a pattern',
+    shadow: 'a shadow stretched', flip: 'something turned around',
+    twin: 'something doubled',
   };
-  return { ...round.hintSpot, kind: unfound[0].kind, verb: verbs[unfound[0].kind] };
+  const quad = `${round.hintSpot.y < 0.5 ? 'upper' : 'lower'} ${round.hintSpot.x < 0.5 ? 'left' : 'right'}`;
+  return { ...round.hintSpot, kind: unfound[0].kind, verb: verbs[unfound[0].kind], quad, cost };
+}
+export function nextHintCost(game) {
+  return game.round ? 40 * (game.round.hintsUsed + 1) : 40;
 }
 
 // Advance clocks. Returns events the UI should announce.
@@ -113,6 +165,18 @@ export function tick(game, dt) {
       const moved = driftOneChange(game);
       if (moved) events.push({ type: 'drift', change: moved });
     }
+  }
+  if (game.mode.id === 'chain' && round.chainLeft > 0) {
+    round.chainLeft -= dt;
+    if (round.chainLeft <= 0) {
+      round.chainLeft = 0;
+      if (round.chain > 1) events.push({ type: 'chain-broken', chain: round.chain });
+      round.chain = 0;
+    }
+  }
+  if (game.mode.id === 'eclipse') {
+    // Dusk deepens to near-night over ~3 minutes; finds buy back light.
+    round.darkness = Math.min(0.82, round.elapsed / 220);
   }
   return events;
 }
