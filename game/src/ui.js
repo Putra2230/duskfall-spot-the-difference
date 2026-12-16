@@ -4,7 +4,8 @@
 // exact states the screenshots show, so shots are real renders.
 
 import { paintPanel } from './paint.js';
-import { duskElement, decoyElement, THEMES, SCENE_COUNT, TOTAL_CHANGES } from './scenes.js';
+import { duskElement, decoyElement, THEMES, SCENE_COUNT, TOTAL_CHANGES,
+  CHAPTERS, CHAPTER_SIZE, isBossScene, ENDING } from './scenes.js';
 import {
   MODES, DIFFICULTIES, createGame, startRound, clickAt, useHint, tick,
   remaining, nextSceneIndex, totalStars, isUnlocked, accuracy, nextHintCost,
@@ -72,9 +73,16 @@ function show(name) {
 
 function buildMenu() {
   $('tagline').textContent =
-    `The right world is the same place at dusk — spot what the day changed. ` +
-    `${SCENE_COUNT} living scenes, ${TOTAL_CHANGES} changes, 6 modes. ` +
-    `Beware false dusk: lamps kindle for free.`;
+    `The right world is the same city at dusk — spot what the day changed. ` +
+    `4 chapters, ${SCENE_COUNT} crowded districts, ${TOTAL_CHANGES} changes, 4 boss keepers, 6 modes.`;
+  const cleared = Object.keys(save.stars).length;
+  const chap = Math.min(3, Math.floor(cleared / CHAPTER_SIZE));
+  $('story-panel').innerHTML =
+    `<h3>🕯 Mira, the last lamplighter</h3>` +
+    `<p>Every evening the city changes behind her back — and four keepers hide ` +
+    `the changes in the crowd. Walk each district by day, then at dusk, and ` +
+    `spot what the day did before false dusk swallows it.</p>` +
+    `<p><b>${CHAPTERS[chap].name}</b> — ${CHAPTERS[chap].story}</p>`;
   const starTotal = Object.values(save.stars).reduce((a, b) => a + b, 0);
   $('stats-line').textContent =
     `Trail: ${starTotal}/${SCENE_COUNT * 3} ★ · ${save.stats.scenes} scenes cleared · ` +
@@ -97,16 +105,25 @@ function buildMenu() {
     diffs.appendChild(b);
   }
   const trail = $('trail'); trail.innerHTML = '';
-  THEMES.forEach((theme, i) => {
-    const cell = document.createElement('button');
-    const unlocked = isUnlocked(save.stars, i) || game.mode.id !== 'trail';
-    const stars = save.stars[i] || 0;
-    cell.className = 'scene-cell' + (unlocked ? '' : ' locked');
-    cell.title = unlocked ? `${theme.name} — ${theme.story}` : 'Clear the place before to unlock';
-    cell.innerHTML = `<span>${unlocked ? i + 1 : '🔒'}</span><small>${theme.name}</small>` +
-      `<em>${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</em>`;
-    cell.onclick = () => { if (unlocked) begin(i); };
-    trail.appendChild(cell);
+  CHAPTERS.forEach((chapter, ci) => {
+    const block = document.createElement('div');
+    block.className = 'chapter';
+    block.innerHTML = `<h3>${chapter.name}</h3><p>${chapter.story} Boss: <b>${chapter.keeper}</b></p>`;
+    const grid = document.createElement('div'); grid.className = 'trail';
+    for (let k = 0; k < CHAPTER_SIZE; k++) {
+      const i = ci * CHAPTER_SIZE + k, theme = THEMES[i], boss = isBossScene(i);
+      const cell = document.createElement('button');
+      const unlocked = isUnlocked(save.stars, i) || game.mode.id !== 'trail';
+      const stars = save.stars[i] || 0;
+      cell.className = 'scene-cell' + (unlocked ? '' : ' locked') + (boss ? ' boss' : '');
+      cell.title = unlocked ? `${theme.name} — ${theme.story}` : 'Clear the district before to unlock';
+      cell.innerHTML = `<span>${unlocked ? (boss ? '👑' : i + 1) : '🔒'}</span>` +
+        `<small>${theme.name}${boss ? ' · BOSS' : ''}</small>` +
+        `<em>${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</em>`;
+      cell.onclick = () => { if (unlocked) begin(i); };
+      grid.appendChild(cell);
+    }
+    block.appendChild(grid); trail.appendChild(block);
   });
 }
 
@@ -117,7 +134,9 @@ function begin(sceneIndex = 0) {
   markers = []; ripples = [];
   show('play');
   syncHud();
-  say(`${game.round.scene.theme.name} — ${game.round.scene.theme.story}`);
+  say(game.round.boss
+    ? `👑 BOSS — ${game.round.keeper} holds ${game.round.scene.theme.name}! 12 changes, 150s, traps cost 12s.`
+    : `${game.round.scene.theme.name} — ${game.round.scene.theme.story}`);
 }
 
 function say(text) { toast = text; toastUntil = clock + 3.2; $('toast').textContent = text; }
@@ -126,7 +145,8 @@ function syncHud() {
   const round = game.round;
   if (!round) return;
   $('scene-name').textContent =
-    `${round.sceneIndex + 1}/${SCENE_COUNT} · ${round.scene.theme.name}`;
+    `${round.sceneIndex + 1}/${SCENE_COUNT} · ${round.scene.theme.name}` +
+    (round.boss ? ` · 👑 ${round.keeper} · phase ${round.phase}` : '');
   $('left-count').textContent = `${remaining(game)} left`;
   $('score').textContent = `Score ${game.score}`;
   $('streak').textContent = game.mode.id === 'chain' && round.chain > 0
@@ -167,6 +187,7 @@ function panelClick(side) {
       markers.push({ x: spot.x, y: spot.y, born: clock });
       sfx.found();
       say(result.type === 'round-won' ? 'Every change found!' :
+        result.phaseUp ? `Phase 2! ${game.round.keeper} deepens the dusk — the clock drains faster!` :
         `Found it! ${result.left} to go (+${result.gained}${result.mult > 1 ? `, chain ×${result.mult}` : ''})`);
       if (result.type === 'round-won') roundWon(result);
     } else if (result.type === 'decoy') {
@@ -205,8 +226,14 @@ function roundWon(result) {
 
 function showEnd() {
   show('end');
-  $('end-title').textContent = game.mode.id === 'trial' ? 'Time!' : 'Dusk falls on the trail';
-  $('end-stats').innerHTML =
+  $('end-title').textContent = game.mode.id === 'trial' ? 'Time!'
+    : game.round && game.round.sceneIndex >= SCENE_COUNT - 1 && game.round.won
+      ? '🕯 The city sleeps honest' : 'Dusk falls on the trail';
+  if (game.mode.id === 'trail' && game.round && game.round.won &&
+      game.round.sceneIndex >= SCENE_COUNT - 1)
+    $('end-stats').innerHTML = `<p style="max-width:760px;margin:0 auto 14px;font-style:italic">${ENDING}</p>`;
+  else $('end-stats').innerHTML = '';
+  $('end-stats').innerHTML +=
     `<p>Final score <strong>${game.score}</strong></p>` +
     `<p>${game.scenesCleared} scenes cleared · best streak ×${game.bestStreak} · ` +
     `accuracy ${Math.round(accuracy(game) * 100)}% · ${game.stats.decoysHit} false-dusk traps</p><p>` +
@@ -362,8 +389,8 @@ function stageShot(name) {
     show('menu'); buildMenu(); return;
   }
   if (name === 'play' || name === 'drift' || name === 'win') {
-    game = createGame(name === 'drift' ? 'drift' : name === 'play' ? 'chain' : 'trail', 'sharp');
-    startRound(game, name === 'drift' ? 13 : 0);
+    game = createGame(name === 'play' ? 'chain' : 'trail', 'sharp');
+    startRound(game, name === 'drift' ? 5 : name === 'win' ? 23 : 1);
     show('play');
     const toFind = name === 'win' ? game.round.active.length : 3;
     for (const change of game.round.active.slice(0, toFind)) {
@@ -388,8 +415,8 @@ function stageShot(name) {
       $('banner-title').textContent = `${game.round.scene.theme.name} cleared ★★★`;
       $('banner-sub').textContent = `Score ${game.score} · 1 scene cleared · next place unlocked`;
     }
-    say(name === 'drift' ? 'Dusk drifted — a change moved house!' :
-      name === 'win' ? 'Every change found!' : 'Chain ×3! 7 to go — lens on (Z), beware false dusk');
+    say(name === 'drift' ? '👑 BOSS — The Harbor Warden holds Rooftop Garden! 12 changes, 150s, traps cost 12s.' :
+      name === 'win' ? 'Every change found — the Owlwood Keeper falls!' : 'Chain ×3! 7 to go — lens on (Z), beware false dusk');
     syncHud();
   }
 }

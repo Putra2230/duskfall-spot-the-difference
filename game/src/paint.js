@@ -1,6 +1,10 @@
 // DUSKFALL painter: every element kind drawn with canvas paths, animated
 // from a shared clock so both panels live identically — water shimmers,
 // the wheel turns, fire flickers, gulls flap — in day and dusk palettes.
+// v3: each panel is a dense layered city (see city.js, 649+ objects a
+// panel) and the authored changes hide inside that crowd.
+
+import { cityFor, paintCityBack, paintCityFront } from './city.js';
 
 function rr(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -645,7 +649,7 @@ function paintElement(ctx, el, t, h, dusk) {
     ctx.globalAlpha = alpha;
     ctx.translate(el.x * 620 + dx, el.y * h);
     ctx.rotate(el.rot || 0);
-    ctx.scale(el.flip * el.s, el.s);
+    ctx.scale(el.flip * el.s * 0.84, el.s * 0.84);
     painter(ctx, el, t, u, dusk);
     if (el.pattern) {
       ctx.globalAlpha = alpha * 0.55;
@@ -719,6 +723,9 @@ export function paintPanel(ctx, scene, elements, palette, dusk, t, w, h) {
   }
   ctx.globalAlpha = 1;
 
+  const city = cityFor(scene.index || 0);
+  paintCityBack(ctx, city, palette, dusk, t, w, h);
+
   const sorted = [...elements].filter(Boolean).sort((a, b) => a.y - b.y);
 
   // water reflections: flipped, squashed, wobbling ghosts under elements
@@ -752,6 +759,7 @@ export function paintPanel(ctx, scene, elements, palette, dusk, t, w, h) {
 
   for (const el of sorted) paintElement(ctx, el, t, h, dusk);
 
+  paintCityFront(ctx, city, palette, dusk, t, w, h);
   paintWeather(ctx, scene, dusk, t, w, h);
 
   // foreground fringe: dark grass/reed silhouettes along the bottom edge

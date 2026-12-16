@@ -2,7 +2,9 @@
 import assert from 'node:assert';
 import {
   THEMES, buildScene, duskElement, changeSpot, decoySpot, TOTAL_CHANGES, TOTAL_DECOYS,
+  CHAPTERS, CHAPTER_SIZE, isBossScene, chapterOf, ENDING,
 } from '../game/src/scenes.js';
+import { buildCity } from '../game/src/city.js';
 import {
   createGame, startRound, clickAt, useHint, tick, remaining, driftOneChange,
   isUnlocked, nextHintCost,
@@ -161,6 +163,48 @@ ok('all 24 scenes are winnable on total eclipse (12 changes)', () => {
     }
     assert.equal(game.round.won, true, THEMES[i].name);
   }
+});
+
+ok('campaign: 4 chapters of 6, boss closes each, ending written', () => {
+  assert.equal(CHAPTERS.length, 4);
+  assert.equal(CHAPTER_SIZE * CHAPTERS.length, THEMES.length);
+  for (let i = 0; i < 24; i++) assert.equal(isBossScene(i), i % 6 === 5);
+  assert.equal(chapterOf(23), 3);
+  assert.ok(ENDING.length > 80);
+  for (const c of CHAPTERS) assert.ok(c.story.length > 60 && c.keeper.length > 3);
+});
+
+ok('boss round: 12 changes, 150s, 1 hint, phase 2 at half, crueller decoy', () => {
+  const game = createGame('trail', 'gentle');
+  startRound(game, 5);
+  assert.equal(game.round.boss, true);
+  assert.equal(game.round.active.length, 12);
+  assert.equal(game.round.timeLeft, 150);
+  assert.equal(game.round.hintsLeft, 1);
+  const decoy = game.round.scene.decoys[0];
+  const ds = decoySpot(game.round.scene, decoy);
+  assert.equal(clickAt(game, ds.x, ds.y).penalty, 12);
+  let phaseUp = false;
+  for (const change of [...game.round.active].slice(0, 6)) {
+    const spot = changeSpot(game.round.scene, change);
+    if (clickAt(game, spot.x, spot.y).phaseUp) phaseUp = true;
+  }
+  assert.equal(phaseUp, true);
+  assert.equal(game.round.phase, 2);
+  const before = game.round.timeLeft;
+  tick(game, 10);
+  assert.ok(Math.abs((before - game.round.timeLeft) - 15) < 0.01, 'phase 2 clock drains 1.5x');
+});
+
+ok('every district renders 649+ city objects per panel', () => {
+  let total = 0;
+  for (let i = 0; i < 24; i++) {
+    const city = buildCity(i);
+    assert.ok(city.objectCount >= 649, `${THEMES[i].name}: ${city.objectCount}`);
+    assert.ok(city.people.length >= 28 && city.cars.length >= 7 && city.mid.length >= 8);
+    total += city.objectCount;
+  }
+  assert.ok(total > 17000, `total ${total}`);
 });
 
 console.log(`\n${passed} tests passed`);

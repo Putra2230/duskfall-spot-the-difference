@@ -1,7 +1,10 @@
 // DUSKFALL engine: round state, four modes, scoring, hints, drift.
 // Pure logic with no DOM, so the test suite can drive it headlessly.
 
-import { buildScene, changeSpot, decoySpot, SCENE_COUNT } from './scenes.js';
+import { buildScene, changeSpot, decoySpot, SCENE_COUNT, isBossScene, chapterOf, CHAPTERS } from './scenes.js';
+
+export const BOSS_SECONDS = 150;
+export const BOSS_DECOY_PENALTY = 12;
 
 export const MODES = {
   trail: { id: 'trail', name: 'Story Trail', blurb: '24 places unlock in order. Stars per scene, saved.' },
@@ -44,13 +47,17 @@ export function accuracy(game) {
 
 export function startRound(game, sceneIndex = game.sceneIndex) {
   const scene = buildScene(sceneIndex);
-  const active = scene.changes.slice(0, game.difficulty.changes);
+  // Campaign boss: last district of a chapter — all 12 changes, tight
+  // clock, one hint, crueller decoys, and a phase change at half found.
+  const boss = game.mode.id === 'trail' && isBossScene(sceneIndex);
+  const active = scene.changes.slice(0, boss ? 12 : game.difficulty.changes);
   game.round = {
-    scene, sceneIndex, active,
-    found: new Set(), hintsLeft: game.difficulty.hints, hintsUsed: 0,
+    scene, sceneIndex, active, boss, phase: 1,
+    keeper: boss ? CHAPTERS[chapterOf(sceneIndex)].keeper : null,
+    found: new Set(), hintsLeft: boss ? 1 : game.difficulty.hints, hintsUsed: 0,
     wrong: 0, elapsed: 0, driftTimer: 0, hintSpot: null,
     chain: 0, chainLeft: 0, darkness: 0,
-    timeLeft: game.mode.id === 'trial' ? TRIAL_SECONDS : null,
+    timeLeft: boss ? BOSS_SECONDS : game.mode.id === 'trial' ? TRIAL_SECONDS : null,
     over: false, won: false,
   };
   return game.round;
@@ -90,7 +97,13 @@ export function clickAt(game, x, y) {
       const gained = (100 + game.streak * 15) * mult;
       game.score += gained;
       if (remaining(game) === 0) return { ...finishRound(game, true, gained), spot, mult };
-      return { type: 'found', change, spot, gained, mult, left: remaining(game) };
+      // Boss phase 2: at half found the keeper deepens the dusk — the
+      // clock drains half again as fast from here on.
+      let phaseUp = false;
+      if (round.boss && round.phase === 1 && round.found.size >= round.active.length / 2) {
+        round.phase = 2; phaseUp = true;
+      }
+      return { type: 'found', change, spot, gained, mult, left: remaining(game), phaseUp };
     }
   }
   // False-dusk decoy: it really did change — but dusk does that for free.
@@ -99,7 +112,8 @@ export function clickAt(game, x, y) {
       round.wrong += 1;
       game.stats.decoysHit += 1;
       game.streak = 0; round.chain = 0; round.chainLeft = 0;
-      const penalty = game.mode.id === 'zen' ? 0 : DECOY_PENALTY_SECONDS;
+      const penalty = game.mode.id === 'zen' ? 0
+        : round.boss ? BOSS_DECOY_PENALTY : DECOY_PENALTY_SECONDS;
       if (penalty) {
         if (round.timeLeft !== null) round.timeLeft = Math.max(0, round.timeLeft - penalty);
         round.elapsed += penalty;
@@ -151,7 +165,7 @@ export function tick(game, dt) {
   if (!round || round.over) return events;
   round.elapsed += dt;
   if (round.timeLeft !== null) {
-    round.timeLeft -= dt;
+    round.timeLeft -= dt * (round.boss && round.phase === 2 ? 1.5 : 1);
     if (round.timeLeft <= 0) {
       round.timeLeft = 0;
       events.push(finishRound(game, false, 0));

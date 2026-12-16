@@ -94,3 +94,12 @@ footer { text-align: center; color: var(--dim); margin-top: 22px; font-size: 14.
 .scene-cell.locked { opacity: .45; cursor: not-allowed; }
 #combo-wrap { height: 6px; background: rgba(0,0,0,.35); border-radius: 99px; overflow: hidden; margin: -6px 0 12px; }
 #combo-fill { height: 100%; width: 0; background: linear-gradient(90deg, #d64550, var(--accent2), var(--accent)); }
+#story-panel { background: rgba(44,36,80,.85); border: 2px solid var(--accent2); border-radius: 16px; padding: 14px 20px; margin: 16px auto 4px; max-width: 980px; text-align: center; }
+#story-panel h3 { margin: 2px 0 6px; color: var(--accent); font-size: 22px; letter-spacing: 1px; }
+#story-panel p { margin: 4px 0; color: var(--ink); font-size: 16.5px; line-height: 1.5; font-style: italic; }
+.chapter { margin: 14px 0 4px; }
+.chapter h3 { color: var(--accent); margin: 10px 0 2px; font-size: 20px; }
+.chapter p { color: var(--dim); margin: 2px 0 8px; font-style: italic; font-size: 15px; }
+.chapter .trail { display: grid; grid-template-columns: repeat(6, 1fr); gap: 9px; }
+.scene-cell.boss { border-color: var(--accent); background: rgba(110,58,94,.85); box-shadow: 0 0 0 1.5px var(--accent) inset; }
+.scene-cell.boss small { color: var(--accent); font-weight: bold; }

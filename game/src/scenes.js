@@ -146,12 +146,38 @@ export function buildScene(themeIndex) {
     id: i, elementId, kind: ['kindle', 'warm', 'wake'][i],
   }));
   const [weather, water] = AMBIENCE[theme.id] || ['petals', 0];
-  return { theme, elements, changes, decoys, weather, water: !!water };
+  return { theme, index: themeIndex % THEMES.length, elements, changes, decoys, weather, water: !!water };
 }
 
 export const SCENE_COUNT = THEMES.length;
 export const TOTAL_CHANGES = THEMES.length * 12;
 export const TOTAL_DECOYS = THEMES.length * 3;
+
+// Campaign: the 24 districts form 4 chapters of 6. Mira, the city's last
+// lamplighter, walks each district by day and again at dusk, hunting what
+// the day changed before the false dusk swallows it. The last district of
+// every chapter is a BOSS: all 12 changes, a tight clock, crueller traps,
+// and a second phase halfway through.
+export const CHAPTERS = [
+  { name: 'Chapter I — The Waking Harbor', keeper: 'The Harbor Warden',
+    story: 'Mira lights her first lamp at Harbor Dawn. By dusk the boats have '
+      + 'moved, the gulls have lied, and the Warden is hiding changes in the crowd.' },
+  { name: 'Chapter II — Streets of Small Hours', keeper: 'The Stationmaster',
+    story: 'Inland now: stations, rooftops, beaches and snow. The Stationmaster '
+      + 'runs his trains on false dusk and dares Mira to spot the real changes.' },
+  { name: 'Chapter III — The Festival Quarter', keeper: 'The Fairground Queen',
+    story: 'Wheels, vines, canals and telescopes. The Queen seeds her fair with '
+      + 'traps that glow like answers — every lamp a little lie.' },
+  { name: 'Chapter IV — Where the Owls Clock In', keeper: 'The Owlwood Keeper',
+    story: 'Windmills to Owlwood Hollow. The Keeper has saved the densest streets '
+      + 'for last; clear him and the whole city sleeps honest.' },
+];
+export const CHAPTER_SIZE = 6;
+export const chapterOf = (sceneIndex) => Math.floor(sceneIndex / CHAPTER_SIZE);
+export const isBossScene = (sceneIndex) => sceneIndex % CHAPTER_SIZE === CHAPTER_SIZE - 1;
+export const ENDING = 'The last lamp is lit. Twenty-four districts, four keepers, '
+  + 'and a city that finally looks the same at dusk as it did by day — except '
+  + 'for the things Mira chose to remember. The owls clock in. Duskfall ends.';
 
 // The dusk version of an element after its change (or null when it is gone).
 export function duskElement(scene, element, activeChanges) {
