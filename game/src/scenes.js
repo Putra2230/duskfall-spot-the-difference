@@ -1,0 +1,133 @@
+// DUSKFALL scene catalogue: 18 living places, each painted twice —
+// once in daylight (left) and once at dusk (right). Every scene carries
+// 8 authored "changes" the day made between the two visits: 144 in all.
+// Layouts are seeded, so a scene is identical on every load and the only
+// differences between panels are the changes the player must spot.
+
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Each theme: sky/ground palettes for day and dusk, the element kinds that
+// populate it, and a one-line story shown on the trail map.
+export const THEMES = [
+  { id: 'harbor', name: 'Harbor Dawn', story: 'Boats wake before the town does.',
+    day: ['#bfe3f2', '#eaf6fb', '#7fb6c9', '#5d8fa3'], dusk: ['#3b3a6b', '#e88ca0', '#4a4e7a', '#33365e'],
+    kinds: ['boat', 'boat', 'gull', 'gull', 'lamp', 'crate', 'buoy', 'house', 'cloud', 'cat'] },
+  { id: 'market', name: 'Market Street', story: 'Stalls open, awnings up, cats on crates.',
+    day: ['#fdeec9', '#fff7e0', '#e8c39a', '#c99b6d'], dusk: ['#4a3566', '#f2a65a', '#6b4a5e', '#4e3450'],
+    kinds: ['house', 'house', 'stall', 'stall', 'lamp', 'cat', 'crate', 'sign', 'bird', 'flower'] },
+  { id: 'camp', name: 'Forest Camp', story: 'A fire, two tents, and pine shade.',
+    day: ['#cdeedd', '#f2fbf0', '#8fbf8a', '#5e8f5a'], dusk: ['#24304d', '#7a6ba5', '#33475e', '#22303f'],
+    kinds: ['pine', 'pine', 'pine', 'tent', 'tent', 'fire', 'cat', 'bird', 'mushroom', 'cloud'] },
+  { id: 'lighthouse', name: 'Lighthouse Point', story: 'The beam sweeps; the gulls argue.',
+    day: ['#c4e6f5', '#eef9ff', '#8fc3d9', '#6393ad'], dusk: ['#2e2a55', '#d97b8f', '#3d4470', '#2b2f52'],
+    kinds: ['lighthouse', 'boat', 'gull', 'gull', 'rock', 'lamp', 'house', 'buoy', 'cloud', 'cat'] },
+  { id: 'station', name: 'Train Station', story: 'One train, twelve pigeons, no hurry.',
+    day: ['#e8e4f5', '#faf7ff', '#b9b3d9', '#8d86b8'], dusk: ['#3a2f5e', '#e08e6d', '#54456e', '#3c3157'],
+    kinds: ['train', 'sign', 'lamp', 'lamp', 'bird', 'bird', 'crate', 'house', 'clock', 'cat'] },
+  { id: 'rooftop', name: 'Rooftop Garden', story: 'Tomatoes above the traffic.',
+    day: ['#d8f0e8', '#f4fff8', '#a8cbb0', '#7ba382'], dusk: ['#43305e', '#ef9a8a', '#5e4a66', '#44354f'],
+    kinds: ['house', 'house', 'flower', 'flower', 'flower', 'cat', 'bird', 'lamp', 'crate', 'cloud'] },
+  { id: 'beach', name: 'Beach Umbrellas', story: 'Stripes, buckets, and one brave crab.',
+    day: ['#bdeef5', '#fff6d8', '#f2dd9b', '#e0c47a'], dusk: ['#4a3a6e', '#f79d84', '#c98a7a', '#9a6a72'],
+    kinds: ['umbrella', 'umbrella', 'umbrella', 'boat', 'gull', 'crab', 'bucket', 'palm', 'cloud', 'starfish'] },
+  { id: 'cabin', name: 'Snow Cabin', story: 'Smoke curls; the woodpile shrinks.',
+    day: ['#dceefb', '#ffffff', '#eef4fa', '#c9d9e8'], dusk: ['#2c3358', '#8a7bb8', '#4a5480', '#333c63'],
+    kinds: ['house', 'pine', 'pine', 'snowman', 'lamp', 'cat', 'bird', 'crate', 'cloud', 'sign'] },
+  { id: 'oasis', name: 'Desert Oasis', story: 'Palms, still water, a patient camel.',
+    day: ['#fde8c4', '#fff4dc', '#f0cf96', '#d9ae6b'], dusk: ['#5e3358', '#f28c6d', '#b87a63', '#8a5a55'],
+    kinds: ['palm', 'palm', 'palm', 'tent', 'camel', 'lamp', 'rock', 'bird', 'cloud', 'flower'] },
+  { id: 'park', name: 'City Park', story: 'Benches, ducks, and a very round tree.',
+    day: ['#d2f0d8', '#f6fff2', '#9ccb92', '#6fa364'], dusk: ['#37406b', '#e8957a', '#4f5a63', '#39454e'],
+    kinds: ['tree', 'tree', 'bench', 'duck', 'duck', 'lamp', 'flower', 'cat', 'bird', 'cloud'] },
+  { id: 'farm', name: 'Farmyard', story: 'The barn is red; the hens are in charge.',
+    day: ['#cfeef7', '#fffbe8', '#b5d98a', '#87b45e'], dusk: ['#46355f', '#f0a06a', '#7a6a52', '#584a42'],
+    kinds: ['barn', 'hen', 'hen', 'hen', 'tree', 'crate', 'cat', 'flower', 'cloud', 'sign'] },
+  { id: 'pier', name: 'Fishing Pier', story: 'Rods, buckets, and yesterday’s fish.',
+    day: ['#c2e8f2', '#f0fbff', '#7db8cc', '#578aa0'], dusk: ['#33305e', '#e58aa5', '#454e78', '#30365c'],
+    kinds: ['boat', 'lamp', 'lamp', 'bucket', 'fish', 'gull', 'crate', 'sign', 'cat', 'buoy'] },
+  { id: 'lake', name: 'Mountain Lake', story: 'Peaks double themselves in the water.',
+    day: ['#cfe9f7', '#f2fbff', '#93c4d9', '#6799b3'], dusk: ['#2f2c58', '#d98a9a', '#40486e', '#2c3254'],
+    kinds: ['mountain', 'mountain', 'pine', 'pine', 'boat', 'duck', 'tent', 'bird', 'cloud', 'rock'] },
+  { id: 'fair', name: 'Night Fair', story: 'The wheel turns; somebody wins a duck.',
+    day: ['#f5e0f0', '#fff2fa', '#d9a8c9', '#b37fa3'], dusk: ['#2c2450', '#b86ba5', '#4a3a66', '#342a52'],
+    kinds: ['wheel', 'stall', 'stall', 'lamp', 'lamp', 'balloon', 'balloon', 'cat', 'sign', 'bird'] },
+  { id: 'vineyard', name: 'Vineyard Rows', story: 'Vines in lines, barrels in wait.',
+    day: ['#e6f2cf', '#fcfff0', '#b3cc7d', '#86a355'], dusk: ['#4d3055', '#e88a6d', '#6e5a4a', '#50403c'],
+    kinds: ['vine', 'vine', 'vine', 'barrel', 'barrel', 'house', 'cat', 'bird', 'flower', 'cloud'] },
+  { id: 'canal', name: 'Canal Boats', story: 'Slow water, bright doors, one bicycle.',
+    day: ['#d5ecf5', '#f4fcff', '#8fbcc9', '#64919f'], dusk: ['#38335f', '#e59a7a', '#4c5270', '#363b58'],
+    kinds: ['boat', 'boat', 'house', 'house', 'lamp', 'bike', 'duck', 'cat', 'flower', 'sign'] },
+  { id: 'observatory', name: 'Observatory Hill', story: 'A dome, a telescope, first stars.',
+    day: ['#dfe6f7', '#f7faff', '#aab8d9', '#7d8db3'], dusk: ['#1f2348', '#6a5a9e', '#333a5e', '#252a4a'],
+    kinds: ['dome', 'pine', 'pine', 'lamp', 'cat', 'bird', 'rock', 'sign', 'cloud', 'star'] },
+  { id: 'bakery', name: 'Bakery Lane', story: 'Warm windows and a queue of cats.',
+    day: ['#fdeeda', '#fff8ec', '#e5bd94', '#c29468'], dusk: ['#4a2f52', '#f29a6d', '#6b4a52', '#4e3644'],
+    kinds: ['house', 'house', 'stall', 'sign', 'lamp', 'cat', 'cat', 'crate', 'flower', 'bird'] },
+];
+
+const ACCENTS = ['#e4572e', '#2e86ab', '#f2b134', '#7fb069', '#bc4b8c', '#4a6fa5', '#d64550', '#2a9d8f'];
+
+// Build one scene: placed elements plus its 8 change slots. A change names
+// the element it alters and how (gone / recolor / grow / shrink / shift /
+// renumber), so the dusk panel is the day panel with exactly those edits.
+export function buildScene(themeIndex) {
+  const theme = THEMES[themeIndex % THEMES.length];
+  const rnd = mulberry32(1000 + themeIndex * 7919);
+  const elements = theme.kinds.map((kind, i) => {
+    const slot = i / theme.kinds.length;
+    return {
+      id: i, kind,
+      x: 0.07 + slot * 0.86 + (rnd() - 0.5) * 0.05,
+      y: kind === 'cloud' || kind === 'gull' || kind === 'bird' || kind === 'star'
+        ? 0.10 + rnd() * 0.22
+        : kind === 'mountain' || kind === 'lighthouse' || kind === 'wheel' || kind === 'dome'
+          ? 0.52
+          : 0.60 + rnd() * 0.26,
+      s: 0.8 + rnd() * 0.55,
+      c: ACCENTS[Math.floor(rnd() * ACCENTS.length)],
+      flip: rnd() < 0.5 ? -1 : 1,
+      n: 1 + Math.floor(rnd() * 9),
+      phase: rnd() * Math.PI * 2,
+    };
+  });
+  const order = elements.map((e) => e.id).sort(() => rnd() - 0.5);
+  const changeKinds = ['gone', 'recolor', 'grow', 'shift', 'gone', 'recolor', 'shrink', 'renumber'];
+  const changes = order.slice(0, 8).map((elementId, i) => ({
+    id: i, elementId, kind: changeKinds[i],
+    alt: ACCENTS[Math.floor(rnd() * ACCENTS.length)],
+    dx: (rnd() < 0.5 ? -1 : 1) * (0.05 + rnd() * 0.04),
+  }));
+  return { theme, elements, changes };
+}
+
+export const SCENE_COUNT = THEMES.length;
+export const TOTAL_CHANGES = THEMES.length * 8;
+
+// The dusk version of an element after its change (or null when it is gone).
+export function duskElement(scene, element, activeChanges) {
+  const change = activeChanges.find((c) => c.elementId === element.id);
+  if (!change) return element;
+  if (change.kind === 'gone') return null;
+  const copy = { ...element };
+  if (change.kind === 'recolor') copy.c = change.alt === element.c ? '#22223b' : change.alt;
+  if (change.kind === 'grow') copy.s = element.s * 1.45;
+  if (change.kind === 'shrink') copy.s = element.s * 0.55;
+  if (change.kind === 'shift') copy.x = Math.min(0.95, Math.max(0.05, element.x + change.dx));
+  if (change.kind === 'renumber') copy.n = element.n % 9 + 1;
+  return copy;
+}
+
+// Where a change is clicked: the element's spot in either panel.
+export function changeSpot(scene, change) {
+  const el = scene.elements[change.elementId];
+  const dusk = duskElement(scene, el, [change]);
+  return { x: dusk ? (el.x + dusk.x) / 2 : el.x, y: el.y, r: 0.075 * el.s + 0.02 };
+}

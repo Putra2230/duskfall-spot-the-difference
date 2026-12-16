@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DUSKFALL — spot what the day changed</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>DUSKFALL</h1>
+  <p id="tagline">The right world is the same place at dusk — spot what the day changed.</p>
+</header>
+
+<main id="menu">
+  <h2>Choose a mode</h2>
+  <div id="modes" class="cards"></div>
+  <div id="diffs" class="pills"></div>
+  <button id="start-btn" class="big">Begin at Harbor Dawn →</button>
+  <h2>The trail — 18 places, day into dusk</h2>
+  <div id="trail" class="trail"></div>
+  <p class="how">Left: the place by day. Right: the same place at dusk.
+  Click a change on either panel — something vanished, changed colour, grew,
+  shrank, moved, or renumbered. Wrong clicks cost 5 seconds (never in Zen).
+  Keys: <b>H</b> hint · <b>M</b> mute · <b>Esc</b> menu · <b>Enter</b> start.</p>
+</main>
+
+<main id="play" hidden>
+  <div id="hud">
+    <span id="scene-name"></span>
+    <span id="left-count" class="badge"></span>
+    <span id="timer" class="badge"></span>
+    <span id="score"></span>
+    <span id="streak"></span>
+    <span id="mode-name"></span>
+    <button id="hint-btn">Hint (H)</button>
+    <button id="mute-btn">Sound on (M)</button>
+    <button id="menu-btn">Menu</button>
+  </div>
+  <div id="progress-wrap"><div id="progress"></div></div>
+  <div id="panels">
+    <figure>
+      <canvas id="day" width="620" height="460"></canvas>
+      <figcaption>☀ by day</figcaption>
+    </figure>
+    <figure>
+      <canvas id="dusk" width="620" height="460"></canvas>
+      <figcaption>☾ at dusk — what changed?</figcaption>
+    </figure>
+  </div>
+  <p id="toast" role="status"></p>
+  <div id="banner" hidden>
+    <h2 id="banner-title"></h2>
+    <p id="banner-sub"></p>
+    <button id="next-btn" class="big">Next place →</button>
+  </div>
+</main>
+
+<main id="end" hidden>
+  <h2 id="end-title">Dusk falls on the trail</h2>
+  <div id="end-stats"></div>
+  <button id="again-btn" class="big">Back to the trailhead</button>
+</main>
+
+<footer>DUSKFALL · 18 living scenes · 144 changes · 4 modes · painted live on canvas, no image assets</footer>
+<script type="module" src="src/ui.js"></script>
+</body>
+</html>
